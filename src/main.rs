@@ -35,10 +35,19 @@ async fn main() {
         set_fullscreen(true);
     }
 
+    let mut analytics = macroquad_toolkit::analytics::GameAnalytics::start(
+        include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/analytics.json")),
+        env!("CARGO_PKG_VERSION"),
+        true,
+        option_env!("WEBHATCHERY_ANALYTICS_SOURCE"),
+    )
+    .await;
+
     loop {
         clear_background(ui::theme::color::BACKGROUND());
         game.update();
         game.draw();
+        analytics.update(matches!(&game.state, apartment::state::GameState::Gameplay(state) if !state.show_pause_menu));
         next_frame().await;
     }
 }

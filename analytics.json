@@ -1,0 +1,6 @@
+{
+  "schema_version": 1,
+  "endpoint": "https://webhatchery.au/game_analytics/api/v1/events",
+  "game": "apartment",
+  "write_key": "hs-104068c64d12fee6d20c58255f04614d40ecea38c0cb97ba"
+}
