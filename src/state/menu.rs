@@ -186,7 +186,10 @@ impl MenuState {
                 }
                 if self.template_error.is_some() {
                     if building_select::retry_rect().contains(pointer) {
-                        match load_templates_result() {
+                        match load_templates_result().and_then(|catalogue| {
+                            crate::city::City::try_new("Metropolis")?;
+                            Ok(catalogue)
+                        }) {
                             Ok(catalogue) => {
                                 self.templates = catalogue.templates;
                                 self.template_error = None;
@@ -202,8 +205,10 @@ impl MenuState {
                 if let Some(template) =
                     building_select::clicked_template(&self.templates, &self.progress, pointer)
                 {
-                    let state = GameplayState::new_with_template(config.clone(), template.clone());
-                    return Some(StateTransition::ToGameplay(Box::new(state)));
+                    match GameplayState::try_new_with_template(config.clone(), template.clone()) {
+                        Ok(state) => return Some(StateTransition::ToGameplay(Box::new(state))),
+                        Err(error) => self.template_error = Some(error),
+                    }
                 }
             }
             MenuScreen::Settings => {

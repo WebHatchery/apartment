@@ -29,14 +29,26 @@ pub struct City {
 impl City {
     /// Create a new city with default neighborhoods
     pub fn new(name: &str) -> Self {
-        let neighborhoods = vec![
-            Neighborhood::new(0, NeighborhoodType::Downtown, "Central District"),
-            Neighborhood::new(1, NeighborhoodType::Suburbs, "Greenfield Heights"),
-            Neighborhood::new(2, NeighborhoodType::Industrial, "Old Docks"),
-            Neighborhood::new(3, NeighborhoodType::Historic, "Heritage Row"),
-        ];
+        Self::try_new(name).expect("neighborhood catalogue must be valid")
+    }
 
-        Self {
+    /// Load and validate the neighborhood catalogue before creating the city.
+    pub fn try_new(name: &str) -> Result<Self, String> {
+        let config = super::neighborhood::load_neighborhood_config()?;
+        let neighborhoods = vec![
+            (0, NeighborhoodType::Downtown, "Central District"),
+            (1, NeighborhoodType::Suburbs, "Greenfield Heights"),
+            (2, NeighborhoodType::Industrial, "Old Docks"),
+            (3, NeighborhoodType::Historic, "Heritage Row"),
+        ]
+        .into_iter()
+        .map(|(id, kind, name)| {
+            let stats = config[kind.key()].clone();
+            Neighborhood::with_stats(id, kind, name, stats)
+        })
+        .collect();
+
+        Ok(Self {
             name: name.to_string(),
             neighborhoods,
             buildings: Vec::new(),
@@ -47,7 +59,7 @@ impl City {
             inflation_rate: 0.02,
             total_months: 0,
             total_buildings_managed: 0,
-        }
+        })
     }
 
     /// Create a city with a starter building already assigned to a neighborhood.

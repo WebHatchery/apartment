@@ -147,7 +147,7 @@ fn draw_load_error(error: &str) {
     let y = grid_top();
     crate::ui::widgets::draw_card(Rect::new(x, y, width, 205.0), true);
     draw_ui_text(
-        "Building list unavailable",
+        "New game unavailable",
         x + 16.0,
         y + 27.0,
         20.0,

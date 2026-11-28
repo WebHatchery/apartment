@@ -9,10 +9,9 @@ local builds and agent-driven input; investigation items are not confirmed bugs.
   catalogue, confirm a corrected catalogue can be retried, and confirm saved progress remains
   untouched. The failure layout has been captured at normal, minimum landscape, and portrait sizes.
 
-- [ ] **P1 — Stop silently replacing invalid neighbourhood data.**
-  `src/city/neighborhood.rs::load_neighborhood_config` returns an empty map on any load/parse error.
-  Propagate a source-labelled diagnostic and validate required neighbourhood entries before creating
-  a campaign.
+- [ ] **P1 — Exercise neighbourhood-catalogue recovery.** Verify malformed or incomplete
+  `assets/neighborhoods.json` opens the New Game error with Retry and Back, then confirm a corrected
+  catalogue starts a campaign without affecting existing saves.
 
 - [ ] **P2 — Finish migrating retained source-local tests.** The full game is already exposed
   through `src/lib.rs`; move remaining `src/**/tests.rs` and test-only helpers into `tests/` without

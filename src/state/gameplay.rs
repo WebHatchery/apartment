@@ -251,10 +251,26 @@ impl GameplayState {
     /// the same randomness — the basis for reproducible runs and daily
     /// challenges.
     pub fn new_with_template_seed(
-        mut config: GameConfig,
+        config: GameConfig,
         template: crate::data::templates::BuildingTemplate,
         seed: u64,
     ) -> Self {
+        Self::try_new_with_template_seed(config, template, seed)
+            .expect("neighborhood catalogue must be valid")
+    }
+
+    pub fn try_new_with_template(
+        config: GameConfig,
+        template: crate::data::templates::BuildingTemplate,
+    ) -> Result<Self, String> {
+        Self::try_new_with_template_seed(config, template, generate_run_seed())
+    }
+
+    pub fn try_new_with_template_seed(
+        mut config: GameConfig,
+        template: crate::data::templates::BuildingTemplate,
+        seed: u64,
+    ) -> Result<Self, String> {
         use crate::building::Building;
 
         crate::release_mode::apply_config(&mut config);
@@ -274,7 +290,7 @@ impl GameplayState {
 
         // Place the building in its campaign neighborhood (falls back to a bare
         // slot if that neighborhood is full/missing).
-        let mut city = City::new("Metropolis");
+        let mut city = City::try_new("Metropolis")?;
         let neighborhood_id = template.neighborhood_id;
         let starter_building_index = city
             .add_building(building.clone(), neighborhood_id)
@@ -425,7 +441,7 @@ impl GameplayState {
             state.ever_occupied_buildings.insert(starter_building_index);
         }
 
-        state
+        Ok(state)
     }
 
     /// Adopt the player's saved gameplay preferences (fullscreen is applied

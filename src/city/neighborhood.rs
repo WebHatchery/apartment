@@ -1,6 +1,6 @@
 //! Districts: type, statistics, reputation and available lots.
 
-use macroquad_toolkit::data_loader::{load_json_file_with_fallback_sync, JsonFallbackPolicy};
+use macroquad_toolkit::data_loader::parse_json_labeled;
 use macroquad_toolkit::rng;
 use serde::{Deserialize, Serialize};
 
@@ -26,6 +26,15 @@ impl NeighborhoodType {
             NeighborhoodType::Suburbs => "Suburbs",
             NeighborhoodType::Industrial => "Industrial District",
             NeighborhoodType::Historic => "Historic Quarter",
+        }
+    }
+
+    pub(super) fn key(&self) -> &'static str {
+        match self {
+            Self::Downtown => "Downtown",
+            Self::Suburbs => "Suburbs",
+            Self::Industrial => "Industrial",
+            Self::Historic => "Historic",
         }
     }
 
@@ -62,59 +71,8 @@ pub struct NeighborhoodStats {
 
 impl NeighborhoodStats {
     pub fn for_type(neighborhood_type: &NeighborhoodType) -> Self {
-        // Load config (lazy/cached would be better but this is only called at startup)
-        let config_map = load_neighborhood_config();
-
-        let type_key = match neighborhood_type {
-            NeighborhoodType::Downtown => "Downtown",
-            NeighborhoodType::Suburbs => "Suburbs",
-            NeighborhoodType::Industrial => "Industrial",
-            NeighborhoodType::Historic => "Historic",
-        };
-
-        if let Some(stats) = config_map.get(type_key) {
-            stats.clone()
-        } else {
-            // Fallback defaults
-            match neighborhood_type {
-                NeighborhoodType::Downtown => Self {
-                    crime_level: 40,
-                    transit_access: 95,
-                    walkability: 90,
-                    school_quality: 50,
-                    services: 95,
-                    rent_demand: 1.2,
-                    gentrification: 80,
-                },
-                NeighborhoodType::Suburbs => Self {
-                    crime_level: 15,
-                    transit_access: 40,
-                    walkability: 30,
-                    school_quality: 85,
-                    services: 60,
-                    rent_demand: 1.0,
-                    gentrification: 20,
-                },
-                NeighborhoodType::Industrial => Self {
-                    crime_level: 50,
-                    transit_access: 60,
-                    walkability: 50,
-                    school_quality: 35,
-                    services: 45,
-                    rent_demand: 0.9,
-                    gentrification: 60,
-                },
-                NeighborhoodType::Historic => Self {
-                    crime_level: 25,
-                    transit_access: 70,
-                    walkability: 75,
-                    school_quality: 65,
-                    services: 80,
-                    rent_demand: 1.1,
-                    gentrification: 40,
-                },
-            }
-        }
+        let config = load_neighborhood_config().expect("neighborhood catalogue must be valid");
+        config[neighborhood_type.key()].clone()
     }
 
     /// Apply monthly changes to neighborhood (gentrification, crime changes, etc.)
@@ -161,6 +119,15 @@ pub struct Neighborhood {
 impl Neighborhood {
     pub fn new(id: u32, neighborhood_type: NeighborhoodType, name: &str) -> Self {
         let stats = NeighborhoodStats::for_type(&neighborhood_type);
+        Self::with_stats(id, neighborhood_type, name, stats)
+    }
+
+    pub(super) fn with_stats(
+        id: u32,
+        neighborhood_type: NeighborhoodType,
+        name: &str,
+        stats: NeighborhoodStats,
+    ) -> Self {
         Self {
             id,
             neighborhood_type,
@@ -195,14 +162,50 @@ impl Neighborhood {
     }
 }
 
-fn load_neighborhood_config() -> HashMap<String, NeighborhoodStats> {
-    let json_result = load_json_file_with_fallback_sync(
-        "assets/neighborhoods.json",
-        macroquad_toolkit::include_json_str!("../../assets/neighborhoods.json"),
-        JsonFallbackPolicy::ReadError,
-    );
+pub(super) fn load_neighborhood_config() -> Result<HashMap<String, NeighborhoodStats>, String> {
+    #[cfg(not(target_arch = "wasm32"))]
+    const SOURCE: &str = "assets/neighborhoods.json";
+    const EMBEDDED: &str = macroquad_toolkit::include_json_str!("../../assets/neighborhoods.json");
+    #[cfg(not(target_arch = "wasm32"))]
+    let json = match std::fs::read_to_string(SOURCE) {
+        Ok(json) => json,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => EMBEDDED.to_owned(),
+        Err(error) => return Err(format!("Could not read {SOURCE}: {error}")),
+    };
+    #[cfg(target_arch = "wasm32")]
+    let json = EMBEDDED.to_owned();
+    parse_neighborhood_config(&json)
+}
 
-    json_result.unwrap_or_default()
+fn parse_neighborhood_config(json: &str) -> Result<HashMap<String, NeighborhoodStats>, String> {
+    const SOURCE: &str = "assets/neighborhoods.json";
+    let config: HashMap<String, NeighborhoodStats> = parse_json_labeled(SOURCE, json)?;
+    for kind in [
+        NeighborhoodType::Downtown,
+        NeighborhoodType::Suburbs,
+        NeighborhoodType::Industrial,
+        NeighborhoodType::Historic,
+    ] {
+        let stats = config
+            .get(kind.key())
+            .ok_or_else(|| format!("{SOURCE}: missing {}", kind.key()))?;
+        if [
+            stats.crime_level,
+            stats.transit_access,
+            stats.walkability,
+            stats.school_quality,
+            stats.services,
+            stats.gentrification,
+        ]
+        .iter()
+        .any(|value| !(0..=100).contains(value))
+            || !stats.rent_demand.is_finite()
+            || stats.rent_demand <= 0.0
+        {
+            return Err(format!("{SOURCE}: invalid statistics for {}", kind.key()));
+        }
+    }
+    Ok(config)
 }
 
 #[cfg(test)]
