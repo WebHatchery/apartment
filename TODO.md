@@ -18,13 +18,3 @@ local builds and agent-driven input; investigation items are not confirmed bugs.
   through `src/lib.rs`; move remaining `src/**/tests.rs` and test-only helpers into `tests/` without
   recreating the completed library extraction. Retain only coverage justified by the current testing
   policy.
-
-- [ ] **P2 — Reconcile the UI continuation guide with implemented work.** Update
-  `docs/UI_UX_CONTINUATION.md` against the current library, month-summary and seasonal capture paths
-  in `src/game/capture.rs`. Remove completed roadmap entries and obsolete
-  target-directory/publishing instructions; name only genuinely remaining presentation work.
-
-- [ ] **P2 — Check selected-room visibility in compact panels.** Use the existing
-  apartment/hallway/ownership capture scenes and agent-driven pointer input at 390x844 and 640x480.
-  Reproduce whether selecting a scrolled room hides it behind the bottom panel; if so, adjust
-  selection-aware scroll positioning without moving hit targets away from the artwork.
