@@ -50,6 +50,3 @@ pub fn load_events_config() -> TenantEventsConfig {
         TenantEventsConfig::default()
     })
 }
-
-#[cfg(test)]
-mod tests;

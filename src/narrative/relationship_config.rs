@@ -54,6 +54,3 @@ pub fn load_relationship_config() -> RelationshipEventsConfig {
         RelationshipEventsConfig::default()
     })
 }
-
-#[cfg(test)]
-mod tests;

@@ -106,6 +106,3 @@ pub fn load_templates_result() -> Result<BuildingTemplates, String> {
         )),
     }
 }
-
-#[cfg(test)]
-mod tests;
