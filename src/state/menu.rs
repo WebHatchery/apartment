@@ -3,7 +3,7 @@
 
 use super::{GameplayState, StateTransition};
 use crate::assets::AssetManager;
-use crate::data::templates::{load_templates, BuildingTemplate};
+use crate::data::templates::{load_templates_result, BuildingTemplate};
 use crate::save::{has_save_game, load_game, load_player_progress, PlayerProgress};
 use crate::ui::theme::{color, Tone};
 use macroquad::prelude::*;
@@ -105,13 +105,20 @@ pub struct MenuState {
     has_save: bool,
     progress: PlayerProgress,
     templates: Vec<BuildingTemplate>,
+    template_error: Option<String>,
     load_error: Option<String>,
     settings: SettingsScreen,
 }
 
 impl MenuState {
     pub fn new() -> Self {
-        let templates = load_templates().map(|t| t.templates).unwrap_or_default();
+        let (templates, template_error) = match load_templates_result() {
+            Ok(catalogue) => (catalogue.templates, None),
+            Err(error) => {
+                eprintln!("{error}");
+                (Vec::new(), Some(error))
+            }
+        };
 
         // Unreadable progress still lets the player start the first building;
         // the file is left untouched and the problem is shown on the menu.
@@ -125,6 +132,7 @@ impl MenuState {
             has_save: has_save_game(),
             progress,
             templates,
+            template_error,
             load_error,
             settings: SettingsScreen::new(content_top),
         }
@@ -139,10 +147,17 @@ impl MenuState {
         } else {
             MenuScreen::Home
         };
-        Self {
+        let mut menu = Self {
             screen,
             ..Self::new()
+        };
+        if scene == "menu_new_game_error" {
+            menu.templates.clear();
+            menu.template_error = Some(
+                "Could not load assets/building_templates.json: invalid catalogue data".to_owned(),
+            );
         }
+        menu
     }
 
     pub fn update(&mut self, config: &crate::data::config::GameConfig) -> Option<StateTransition> {
@@ -167,6 +182,21 @@ impl MenuState {
                 }
                 if building_select::back_rect().contains(pointer) {
                     self.screen = MenuScreen::Home;
+                    return None;
+                }
+                if self.template_error.is_some() {
+                    if building_select::retry_rect().contains(pointer) {
+                        match load_templates_result() {
+                            Ok(catalogue) => {
+                                self.templates = catalogue.templates;
+                                self.template_error = None;
+                            }
+                            Err(error) => {
+                                eprintln!("{error}");
+                                self.template_error = Some(error);
+                            }
+                        }
+                    }
                     return None;
                 }
                 if let Some(template) =
@@ -229,6 +259,7 @@ impl MenuState {
                 self.has_save,
                 logo_layout().0,
                 assets,
+                self.template_error.as_deref(),
             ),
             MenuScreen::Settings => self.settings.draw(),
         }

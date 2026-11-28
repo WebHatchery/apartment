@@ -67,6 +67,15 @@ pub(super) fn back_rect() -> Rect {
     Rect::new(12.0, 12.0, 110.0, 40.0)
 }
 
+pub(super) fn retry_rect() -> Rect {
+    Rect::new(
+        (screen_width() - 160.0) / 2.0,
+        grid_top() + 145.0,
+        160.0,
+        44.0,
+    )
+}
+
 /// The unlocked building under `pointer`, if any.
 pub(super) fn clicked_template<'a>(
     templates: &'a [BuildingTemplate],
@@ -86,8 +95,14 @@ pub(super) fn draw(
     has_save: bool,
     logo_w: f32,
     assets: &AssetManager,
+    load_error: Option<&str>,
 ) {
     crate::ui::widgets::button_at(back_rect(), "Back", true, Tone::Secondary);
+
+    if let Some(error) = load_error {
+        draw_load_error(error);
+        return;
+    }
 
     if has_save {
         draw_overwrite_notice(logo_w);
@@ -124,6 +139,34 @@ pub(super) fn draw(
             assets,
         );
     }
+}
+
+fn draw_load_error(error: &str) {
+    let width = (screen_width() - 32.0).min(600.0);
+    let x = (screen_width() - width) / 2.0;
+    let y = grid_top();
+    crate::ui::widgets::draw_card(Rect::new(x, y, width, 205.0), true);
+    draw_ui_text(
+        "Building list unavailable",
+        x + 16.0,
+        y + 27.0,
+        20.0,
+        color::NEGATIVE(),
+    );
+    for (index, line) in crate::ui::widgets::wrap(error, width - 32.0, 14.0)
+        .iter()
+        .take(4)
+        .enumerate()
+    {
+        draw_ui_text(
+            line,
+            x + 16.0,
+            y + 52.0 + index as f32 * 18.0,
+            14.0,
+            color::TEXT_BRIGHT(),
+        );
+    }
+    crate::ui::widgets::button_at(retry_rect(), "Retry", true, Tone::Primary);
 }
 
 /// Starting a building replaces the single save slot at the next autosave,

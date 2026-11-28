@@ -39,7 +39,7 @@ fn capture_base(key: &str) -> CaptureBase {
     match key {
         "resident_sprites" => ResidentGallery,
         "menu" => Menu,
-        "menu_new_game" | "menu_settings" => MenuScreen,
+        "menu_new_game" | "menu_new_game_error" | "menu_settings" => MenuScreen,
         "tower_scrolled" | "gameplay" | "tutorial" | "tutorial_coach" | "coach_lobby_panel"
         | "coach_list" | "coach_list_panel" | "coach_end_month" | "coach_leak"
         | "coach_applicants" => Gameplay {

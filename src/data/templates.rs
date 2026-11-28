@@ -83,16 +83,27 @@ pub struct InitialTenantData {
 }
 
 pub fn load_templates() -> Option<BuildingTemplates> {
+    match load_templates_result() {
+        Ok(templates) => Some(templates),
+        Err(error) => {
+            eprintln!("{error}");
+            None
+        }
+    }
+}
+
+/// Load the catalogue with a diagnostic suitable for a recoverable UI error.
+pub fn load_templates_result() -> Result<BuildingTemplates, String> {
     match load_json_file_with_fallback_sync::<BuildingTemplates>(
         "assets/building_templates.json",
         macroquad_toolkit::include_json_str!("../../assets/building_templates.json"),
         JsonFallbackPolicy::ReadError,
     ) {
-        Ok(templates) => Some(templates),
-        Err(e) => {
-            eprintln!("Failed to parse building_templates.json: {}", e);
-            None
-        }
+        Ok(templates) if !templates.templates.is_empty() => Ok(templates),
+        Ok(_) => Err("assets/building_templates.json contains no buildings".to_owned()),
+        Err(error) => Err(format!(
+            "Could not load assets/building_templates.json: {error}"
+        )),
     }
 }
 

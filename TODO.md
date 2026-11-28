@@ -4,9 +4,10 @@ Reviewed 2026-11-16 against the current source and project plans. Agent-only wor
 ordered by priority: P1 fixes/reliability, then P2 improvements. Verification uses
 local builds and agent-driven input; investigation items are not confirmed bugs.
 
-- [ ] **P1 — Report building-catalogue load failures.** `src/state/menu.rs::MenuState::new` turns
-  `load_templates()` errors into an empty list. Preserve the error and show a usable retry/back path
-  instead of an unexplained empty New Game screen; keep existing progress untouched.
+- [ ] **P1 — Exercise building-catalogue recovery.** The New Game screen now retains load
+  diagnostics and offers Retry and Back. Exercise both controls against an actual malformed
+  catalogue, confirm a corrected catalogue can be retried, and confirm saved progress remains
+  untouched. The failure layout has been captured at normal, minimum landscape, and portrait sizes.
 
 - [ ] **P1 — Stop silently replacing invalid neighbourhood data.**
   `src/city/neighborhood.rs::load_neighborhood_config` returns an empty map on any load/parse error.
