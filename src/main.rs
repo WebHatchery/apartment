@@ -7,7 +7,7 @@ use apartment::game::Game;
 use apartment::{save, ui};
 
 fn window_conf() -> Conf {
-    capture::capture_window_conf("APARTMENT", "Second Story", 1280, 720)
+    capture::capture_window_conf("APARTMENT", "Second Story", 1920, 1080)
 }
 
 #[macroquad::main(window_conf)]
