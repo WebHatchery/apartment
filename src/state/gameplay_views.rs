@@ -14,7 +14,6 @@ use super::gameplay::{GameplayState, ViewMode};
 impl GameplayState {
     /// Main draw function - dispatches to appropriate view
     pub fn draw(&mut self, assets: &AssetManager) {
-        let pause_was_showing = self.show_pause_menu;
         match self.view_mode {
             ViewMode::Building => {
                 self.draw_building_mode(assets);
@@ -186,9 +185,9 @@ impl GameplayState {
             self.draw_help_card();
         }
 
-        // Toasts dismiss on their own buttons, so they stay hidden while the
-        // pause menu owns input. Opening the pause menu is always allowed.
-        if !self.show_pause_menu {
+        // Toasts dismiss on their own buttons. Opening the pause menu is always
+        // allowed.
+        {
             // Tutorial overlay (takes precedence)
             if self.month_summary_open || blocking_event_open {
                 // Coaching and toasts wait for the summary and any choice.
@@ -202,14 +201,6 @@ impl GameplayState {
             else if self.notifications.has_pending() && !self.activity_drawer_open {
                 self.draw_notification_overlay();
             }
-        }
-
-        // Draw pause menu on top of everything if active
-        if self.show_pause_menu {
-            self.draw_pause_menu_overlay();
-        }
-        if pause_was_showing {
-            self.pending_actions.clear();
         }
     }
 

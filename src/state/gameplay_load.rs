@@ -48,7 +48,6 @@ impl GameplayState {
         self.tenants_page = 0;
         self.requests_page = 0;
         self.career_badges_page = 0;
-        self.show_pause_menu = false;
         self.activity_drawer_open = false;
         self.pending_quit_to_menu = false;
         self.active_world_events

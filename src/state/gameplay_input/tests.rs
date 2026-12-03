@@ -9,8 +9,8 @@ fn overlays_reject_gameplay_actions_but_accept_event_responses_and_pause() {
         choice_index: 0,
     };
 
-    assert!(!action_allowed_while_blocked(false, true, &gameplay_action));
-    assert!(action_allowed_while_blocked(false, true, &pause_action));
-    assert!(action_allowed_while_blocked(false, true, &response));
-    assert!(!action_allowed_while_blocked(true, false, &gameplay_action));
+    assert!(!action_allowed_while_blocked(true, &gameplay_action));
+    assert!(action_allowed_while_blocked(true, &pause_action));
+    assert!(action_allowed_while_blocked(true, &response));
+    assert!(action_allowed_while_blocked(false, &gameplay_action));
 }

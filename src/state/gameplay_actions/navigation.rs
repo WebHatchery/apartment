@@ -53,9 +53,7 @@ impl GameplayState {
                 self.activity_drawer_open = !self.activity_drawer_open;
             }
 
-            UiAction::OpenPauseMenu => {
-                self.show_pause_menu = true;
-            }
+            UiAction::OpenPauseMenu => macroquad_toolkit::menu::open(),
             UiAction::ReturnToMenu => {
                 self.pending_quit_to_menu = true;
             }

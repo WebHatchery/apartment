@@ -157,8 +157,6 @@ pub struct GameplayState {
     #[serde(skip)]
     pub career_badges_page: usize,
     #[serde(skip)]
-    pub show_pause_menu: bool,
-    #[serde(skip)]
     pub activity_drawer_open: bool,
     /// The last closed month, kept for the history drawer.
     #[serde(skip)]
@@ -182,11 +180,6 @@ pub struct GameplayState {
     pub autosave_enabled: bool,
     #[serde(skip)]
     pub pending_quit_to_menu: bool,
-    #[serde(skip)]
-    pub pending_load_game: bool,
-    /// Settings page opened from the pause menu.
-    #[serde(skip)]
-    pub(crate) pause_settings: Option<super::settings_screen::SettingsScreen>,
 
     /// Current building template ID (for unlock tracking)
     #[serde(default)]
@@ -370,7 +363,6 @@ impl GameplayState {
             tenants_page: 0,
             requests_page: 0,
             career_badges_page: 0,
-            show_pause_menu: false,
             activity_drawer_open: false,
             latest_month: None,
             month_summary_open: false,
@@ -380,8 +372,6 @@ impl GameplayState {
             recently_vacated: Vec::new(),
             autosave_enabled: true,
             pending_quit_to_menu: false,
-            pending_load_game: false,
-            pause_settings: None,
             current_building_id: building_id,
             has_ever_had_tenant: false,
             ever_occupied_buildings: HashSet::new(),
@@ -444,8 +434,8 @@ impl GameplayState {
         Ok(state)
     }
 
-    /// Adopt the player's saved gameplay preferences (fullscreen is applied
-    /// to the window directly by the settings page).
+    /// Adopt the player's saved gameplay preferences (display preferences are
+    /// applied by the shared settings page).
     pub fn apply_settings(&mut self, settings: &macroquad_toolkit::settings::GameSettings) {
         self.autosave_enabled = settings.autosave_enabled;
     }

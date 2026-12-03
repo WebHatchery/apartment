@@ -25,27 +25,15 @@ impl GameplayState {
             return None;
         }
 
-        // Resolve pause before dispatching clicks or keyboard shortcuts from
-        // this frame. Opening or closing the menu consumes the frame's input.
-        let escape_pressed = is_key_pressed(KeyCode::Escape);
-        let was_paused = self.show_pause_menu;
-        if escape_pressed {
-            if self.pause_settings.is_some() {
-                self.close_pause_settings();
-            } else {
-                self.show_pause_menu = !self.show_pause_menu;
-            }
-        }
-
         // A modal is drawn over the base view, so base-view clicks from that
         // same frame must not leak through. Its own response remains allowed.
-        let paused_on_entry = was_paused || self.show_pause_menu;
+        self.sync_pause_actions();
         let blocked_on_entry = self.month_summary_open
             || self.has_blocking_narrative_event()
             || self.has_blocking_tutorial_message();
         let actions = std::mem::take(&mut self.pending_actions);
         for action in actions {
-            if action_allowed_while_blocked(paused_on_entry, blocked_on_entry, &action) {
+            if action_allowed_while_blocked(blocked_on_entry, &action) {
                 self.process_action(action);
             }
         }
@@ -77,21 +65,8 @@ impl GameplayState {
 
         self.update_tutorial();
 
-        if self.show_pause_menu {
-            if let Some(transition) = self.update_pause_menu() {
-                return Some(transition);
-            }
-            if self.pending_quit_to_menu {
-                self.pending_quit_to_menu = false;
-                return Some(StateTransition::ToMenu);
-            }
-            return None;
-        }
-
-        // Space advances only when no modal owns input. Processing Escape first
-        // also prevents a simultaneous pause keypress from advancing a month.
-        if !escape_pressed
-            && !self.month_summary_open
+        // Space advances only when no modal owns input.
+        if !self.month_summary_open
             && !self.has_blocking_narrative_event()
             && !self.has_blocking_tutorial_message()
             && is_key_pressed(KeyCode::Space)
@@ -111,15 +86,14 @@ impl GameplayState {
 
 /// The pause menu stays reachable under blocking overlays (tutorial toasts,
 /// event modals); otherwise those overlays accept only their own responses.
-fn action_allowed_while_blocked(paused: bool, blocked: bool, action: &UiAction) -> bool {
-    !paused
-        && (!blocked
-            || matches!(
-                action,
-                UiAction::ResolveEventChoice { .. }
-                    | UiAction::DismissMonthSummary
-                    | UiAction::OpenPauseMenu
-            ))
+fn action_allowed_while_blocked(blocked: bool, action: &UiAction) -> bool {
+    !blocked
+        || matches!(
+            action,
+            UiAction::ResolveEventChoice { .. }
+                | UiAction::DismissMonthSummary
+                | UiAction::OpenPauseMenu
+        )
 }
 
 #[cfg(test)]

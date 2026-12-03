@@ -39,7 +39,8 @@ fn capture_base(key: &str) -> CaptureBase {
     match key {
         "resident_sprites" => ResidentGallery,
         "menu" => Menu,
-        "menu_new_game" | "menu_new_game_error" | "menu_settings" => MenuScreen,
+        "menu_new_game" | "menu_new_game_error" => MenuScreen,
+        "menu_settings" => Menu,
         "tower_scrolled" | "gameplay" | "tutorial" | "tutorial_coach" | "coach_lobby_panel"
         | "coach_list" | "coach_list_panel" | "coach_end_month" | "coach_leak"
         | "coach_applicants" => Gameplay {
@@ -203,12 +204,10 @@ fn adjust_scene(key: &str, state: &mut GameplayState) {
             seed_showcase_requests(state);
             state.requests_page = 1;
         }
-        "pause" => state.show_pause_menu = true,
+        "pause" => macroquad_toolkit::menu::open(),
         "pause_settings" => {
-            state.show_pause_menu = true;
-            state.pause_settings = Some(crate::state::SettingsScreen::new(
-                crate::state::centered_settings_top,
-            ));
+            macroquad_toolkit::menu::open();
+            macroquad_toolkit::menu::open_settings();
         }
         "history" => {
             seed_showcase_activity(state);
@@ -301,6 +300,9 @@ impl Game {
     pub fn begin_capture_scene(&mut self, scene: &str) {
         self.capture_resident_gallery = false;
         let key = scene_key(scene);
+        if key == "menu_settings" {
+            macroquad_toolkit::menu::open_settings();
+        }
         match capture_base(key) {
             CaptureBase::ResidentGallery => {
                 self.capture_resident_gallery = true;

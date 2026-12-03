@@ -2,9 +2,11 @@
 
 use macroquad::prelude::*;
 use macroquad_toolkit::capture;
+use macroquad_toolkit::menu;
+use macroquad_toolkit::settings::SettingsFeatures;
 
 use apartment::game::Game;
-use apartment::{save, ui};
+use apartment::ui;
 
 fn window_conf() -> Conf {
     capture::capture_window_conf("APARTMENT", "Second Story", 1920, 1080)
@@ -13,6 +15,15 @@ fn window_conf() -> Conf {
 #[macroquad::main(window_conf)]
 async fn main() {
     let mut game = Game::new().await;
+    menu::install(
+        apartment::release_mode::save_namespace(),
+        SettingsFeatures {
+            fullscreen: true,
+            effects: true,
+            autosave: true,
+            ..Default::default()
+        },
+    );
 
     // Screenshot harness: when APARTMENT_CAPTURE_PATH is set, seed a scene,
     // simulate deterministic frames, write a PNG, and exit.
@@ -20,19 +31,16 @@ async fn main() {
         for config in configs {
             game.begin_capture_scene(&config.scene);
             capture::run_capture_once(&config, |_dt| {
-                clear_background(ui::theme::color::BACKGROUND());
-                game.update();
-                game.draw();
+                if menu::begin_frame() {
+                    clear_background(ui::theme::color::BACKGROUND());
+                    game.update();
+                    game.draw();
+                    menu::end_frame();
+                }
             })
             .await;
         }
         return;
-    }
-
-    let settings = save::load_settings();
-    settings.apply_effects();
-    if settings.fullscreen {
-        set_fullscreen(true);
     }
 
     let mut analytics = macroquad_toolkit::analytics::GameAnalytics::start(
@@ -44,10 +52,18 @@ async fn main() {
     .await;
 
     loop {
-        clear_background(ui::theme::color::BACKGROUND());
-        game.update();
-        game.draw();
-        analytics.update(matches!(&game.state, apartment::state::GameState::Gameplay(state) if !state.show_pause_menu));
+        if menu::begin_frame() {
+            clear_background(ui::theme::color::BACKGROUND());
+            game.update();
+            game.draw();
+            menu::end_frame();
+        }
+        while let Some(event) = menu::take_event() {
+            game.handle_menu(event);
+        }
+        analytics.update(
+            matches!(&game.state, apartment::state::GameState::Gameplay(_)) && !menu::is_open(),
+        );
         next_frame().await;
     }
 }

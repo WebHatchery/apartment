@@ -11,8 +11,6 @@ use macroquad_toolkit::ui::{draw_ui_text, measure_ui_text, truncate_text_to_widt
 
 mod building_select;
 
-use super::settings_screen::SettingsScreen;
-
 const HOME_BUTTON_W: f32 = 280.0;
 const HOME_BUTTON_H: f32 = 48.0;
 const HOME_BUTTON_GAP: f32 = 12.0;
@@ -22,7 +20,6 @@ const HOME_BUTTON_GAP: f32 = 12.0;
 enum MenuScreen {
     Home,
     NewGame,
-    Settings,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -30,24 +27,15 @@ enum HomeOption {
     Continue,
     NewGame,
     Settings,
-    /// Native only — a browser tab has nothing to exit, and
-    /// `std::process::exit` is unsupported on wasm.
-    #[cfg(not(target_arch = "wasm32"))]
+    /// Closes the window natively; returns to the games list in a browser.
     Exit,
 }
 
-#[cfg(not(target_arch = "wasm32"))]
 const HOME_OPTIONS: &[HomeOption] = &[
     HomeOption::Continue,
     HomeOption::NewGame,
     HomeOption::Settings,
     HomeOption::Exit,
-];
-#[cfg(target_arch = "wasm32")]
-const HOME_OPTIONS: &[HomeOption] = &[
-    HomeOption::Continue,
-    HomeOption::NewGame,
-    HomeOption::Settings,
 ];
 
 impl HomeOption {
@@ -56,7 +44,6 @@ impl HomeOption {
             HomeOption::Continue => "Continue",
             HomeOption::NewGame => "New Game",
             HomeOption::Settings => "Settings",
-            #[cfg(not(target_arch = "wasm32"))]
             HomeOption::Exit => "Exit Game",
         }
     }
@@ -66,7 +53,6 @@ impl HomeOption {
             HomeOption::Continue => Tone::Positive,
             HomeOption::NewGame => Tone::Primary,
             HomeOption::Settings => Tone::Secondary,
-            #[cfg(not(target_arch = "wasm32"))]
             HomeOption::Exit => Tone::Danger,
         }
     }
@@ -107,7 +93,6 @@ pub struct MenuState {
     templates: Vec<BuildingTemplate>,
     template_error: Option<String>,
     load_error: Option<String>,
-    settings: SettingsScreen,
 }
 
 impl MenuState {
@@ -134,7 +119,6 @@ impl MenuState {
             templates,
             template_error,
             load_error,
-            settings: SettingsScreen::new(content_top),
         }
     }
 
@@ -142,8 +126,6 @@ impl MenuState {
     pub fn for_capture(scene: &str) -> Self {
         let screen = if scene.starts_with("menu_new_game") {
             MenuScreen::NewGame
-        } else if scene.starts_with("menu_settings") {
-            MenuScreen::Settings
         } else {
             MenuScreen::Home
         };
@@ -161,7 +143,7 @@ impl MenuState {
     }
 
     pub fn update(&mut self, config: &crate::data::config::GameConfig) -> Option<StateTransition> {
-        if self.screen != MenuScreen::Home && is_key_pressed(KeyCode::Escape) {
+        if self.screen != MenuScreen::Home && macroquad_toolkit::menu::take_escape() {
             self.screen = MenuScreen::Home;
             return None;
         }
@@ -211,11 +193,6 @@ impl MenuState {
                     }
                 }
             }
-            MenuScreen::Settings => {
-                if clicked && self.settings.update(pointer) {
-                    self.screen = MenuScreen::Home;
-                }
-            }
         }
         None
     }
@@ -243,12 +220,8 @@ impl MenuState {
                 }
             }
             HomeOption::NewGame => self.screen = MenuScreen::NewGame,
-            HomeOption::Settings => {
-                self.settings = SettingsScreen::new(content_top);
-                self.screen = MenuScreen::Settings;
-            }
-            #[cfg(not(target_arch = "wasm32"))]
-            HomeOption::Exit => std::process::exit(0),
+            HomeOption::Settings => macroquad_toolkit::menu::open_settings(),
+            HomeOption::Exit => macroquad_toolkit::menu::quit_game(),
         }
         None
     }
@@ -266,7 +239,6 @@ impl MenuState {
                 assets,
                 self.template_error.as_deref(),
             ),
-            MenuScreen::Settings => self.settings.draw(),
         }
 
         // Textured branding is intentionally the final layer. Toolkit card
