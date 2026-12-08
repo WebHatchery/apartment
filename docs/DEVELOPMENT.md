@@ -55,7 +55,7 @@ states. The harness seeds representative gameplay without advancing the player's
 save. Scene suffixes name the PNG; window arguments control the requested size.
 
 ```powershell
-.\scripts\capture_ui.ps1 -Scenes resident_sprites,unit_open_showcase -Frames 16 -WindowWidth 1280 -WindowHeight 720
+.\scripts\capture_ui.ps1 -Scenes unit_open_showcase -Frames 16 -WindowWidth 1280 -WindowHeight 720
 .\scripts\verify_ui_captures.ps1
 ```
 
@@ -74,11 +74,13 @@ Current examples from the cutaway refresh: [Full HD building](verification/ui_sh
 ### Resident fit test
 
 The gallery uses the gameplay renderer for all 60 supported combinations:
-four characters, three body poses, and five facial expressions. Inspect
-collar contact, head scale, and the skin seam side by side. A complete
-capture does not mean the art passes visual review.
+four characters, three body poses, and five facial expressions. The
+[atlas frames](../src/ui/resident_sprite/atlas.rs) pair a point below each jaw
+with a point inside each collar, in source-image pixels. The torso draws over
+the head so the front of the shirt covers the base of the neck. Review chin
+clearance across the row and compare each face with the resident's hands.
 
-Capture the gallery at the monitor's native fullscreen size:
+On a 1920 × 1080 display, capture the gallery at native fullscreen size:
 
 ~~~powershell
 & ..\macroquad-toolkit\scripts\capture_ui.ps1 -GameDir . -Prefix APARTMENT -Scenes resident_sprites -Frames 12 -Fullscreen
