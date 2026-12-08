@@ -49,6 +49,15 @@ game layout and capture harness, rather than assumptions about a window frame.
 Essential controls remain visible and touchable at the minimum landscape and
 portrait sizes; smaller or narrower canvases are outside the support contract.
 
+## Cutaway art
+
+Apartments and the lobby use a shared side-on set with one wall and floor
+perspective. Room designs vary the palette and furnishings without stretching
+illustrations. Condition, upgrades, occupation, and seasons are independent
+layers. Tenant sheets use a measured sole line per pose and a common room-floor
+anchor; the same identity and expression appear in the tower and People view.
+Recheck alignment with the resident gallery before changing the sheets.
+
 ## Current Scope
 
 Playable building progression with multiple properties, tenant systems, repairs, upgrades, missions, and month-by-month management.

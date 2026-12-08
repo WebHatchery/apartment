@@ -4,6 +4,7 @@ mod condition_art;
 mod geometry;
 mod resident_dressing;
 mod room_story;
+mod scene_art;
 
 #[cfg(test)]
 use geometry::cutaway_metrics;
@@ -14,7 +15,7 @@ use super::theme::{color, scale, space, Tone};
 use super::widgets::button_at;
 use super::{common::*, Selection, UiAction};
 use crate::assets::AssetManager;
-use crate::building::{Apartment, ApartmentSize, Building, DesignType, NoiseLevel};
+use crate::building::{Apartment, ApartmentSize, Building};
 use crate::tenant::Tenant;
 use macroquad::prelude::*;
 use macroquad_toolkit::ui::{draw_ui_text, measure_ui_text, truncate_text_to_width};
@@ -117,7 +118,7 @@ fn draw_cutaway(
         }
     }
 
-    if let Some(hallway_action) = draw_lobby(building, metrics, selection, assets) {
+    if let Some(hallway_action) = draw_lobby(building, metrics, selection) {
         action = Some(hallway_action);
     }
     action
@@ -140,7 +141,7 @@ fn draw_building_shell(view: Rect, metrics: CutawayMetrics, floors: u32) {
     );
     draw_rectangle(shell.x, shell.y, shell.w, shell.h, MASONRY);
 
-    for row in 0..14 {
+    for row in 0..((shell.h - 8.0) / 16.0).ceil() as usize {
         let y = shell.y + 8.0 + row as f32 * 16.0;
         let offset = if row % 2 == 0 { 0.0 } else { 18.0 };
         let mut x = shell.x + offset;
@@ -192,56 +193,17 @@ fn draw_apartment(
 ) -> Option<UiAction> {
     let selected = matches!(selection, Selection::Apartment(id) if *id == apartment.id);
     let hovered = is_hovered(room.x, room.y, room.w, room.h);
-    let design_id = match apartment.design {
-        DesignType::Bare => "design_bare",
-        DesignType::Practical => "design_practical",
-        DesignType::Cozy | DesignType::Luxury | DesignType::Opulent => "design_cozy",
-    };
-
     draw_rectangle(room.x - 4.0, room.y - 4.0, room.w + 8.0, room.h + 8.0, BEAM);
-    if let Some(texture) = assets.get_texture(design_id) {
-        // The Practical art is a framed picture on a white margin; draw only
-        // the picture so it meets the room's beams without a visible seam.
-        let source = (design_id == "design_practical").then(|| {
-            Rect::new(
-                texture.width() * 0.219,
-                texture.height() * 0.086,
-                texture.width() * 0.563,
-                texture.height() * 0.824,
-            )
-        });
-        draw_texture_ex(
-            texture,
-            room.x,
-            room.y,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(room.size()),
-                source,
-                ..Default::default()
-            },
-        );
-    } else {
-        draw_rectangle(
-            room.x,
-            room.y,
-            room.w,
-            room.h,
-            if apartment.is_vacant() {
-                color::VACANT()
-            } else {
-                color::OCCUPIED()
-            },
-        );
-    }
+    scene_art::draw_room(apartment, room);
+    room_story::draw_wear(apartment, room);
+    scene_art::draw_furniture(apartment, room);
     room_story::draw_room_story(apartment, room);
-
     if let Some(tenant_id) = apartment.tenant_id {
         if let Some(tenant) = tenants.iter().find(|tenant| tenant.id == tenant_id) {
             resident_dressing::draw_resident_dressing(room, tenant, get_time());
             super::resident_sprite::draw_resident(apartment, tenant, room, assets);
             let name = truncate_text_to_width(&tenant.name, room.w * 0.42, scale::CAPTION);
-            let name_metrics = measure_text(&name, None, scale::CAPTION as u16, 1.0);
+            let name_metrics = measure_ui_text(&name, None, scale::CAPTION as u16, 1.0);
             draw_rectangle(
                 room.x + space::XS,
                 room.bottom() - 23.0,
@@ -258,7 +220,7 @@ fn draw_apartment(
             );
         }
     } else {
-        draw_vacancy(apartment, vacancy, room, assets);
+        draw_vacancy(apartment, vacancy, room);
     }
 
     if selected {
@@ -327,25 +289,7 @@ fn draw_unit_plaque(apartment: &Apartment, room: Rect) {
 }
 
 /// An empty room: for rent at its asking price, or a privately owned condo.
-fn draw_vacancy(apartment: &Apartment, vacancy: Vacancy, room: Rect, assets: &AssetManager) {
-    let window_id = if matches!(apartment.effective_noise(), NoiseLevel::High) {
-        "window_street"
-    } else {
-        "window_quiet"
-    };
-    if let Some(window) = assets.get_texture(window_id) {
-        let size = (room.h * 0.38).clamp(28.0, 54.0);
-        draw_texture_ex(
-            window,
-            room.x + (room.w - size) / 2.0,
-            room.y + (room.h - size) / 2.0,
-            Color::new(1.0, 1.0, 1.0, 0.72),
-            DrawTextureParams {
-                dest_size: Some(vec2(size, size)),
-                ..Default::default()
-            },
-        );
-    }
+fn draw_vacancy(apartment: &Apartment, vacancy: Vacancy, room: Rect) {
     if vacancy == Vacancy::JustVacated {
         // A box left behind: someone moved out this month.
         let size = (room.h * 0.16).clamp(10.0, 20.0);
@@ -402,7 +346,6 @@ fn draw_lobby(
     building: &Building,
     metrics: CutawayMetrics,
     selection: &Selection,
-    assets: &AssetManager,
 ) -> Option<UiAction> {
     let room = Rect::new(
         metrics.units_left,
@@ -411,20 +354,7 @@ fn draw_lobby(
         metrics.hallway_h,
     );
     draw_rectangle(room.x - 4.0, room.y - 4.0, room.w + 8.0, room.h + 8.0, BEAM);
-    if let Some(texture) = assets.get_texture("hallway") {
-        draw_texture_ex(
-            texture,
-            room.x,
-            room.y,
-            WHITE,
-            DrawTextureParams {
-                dest_size: Some(room.size()),
-                ..Default::default()
-            },
-        );
-    } else {
-        draw_rectangle(room.x, room.y, room.w, room.h, color::SURFACE_ALT());
-    }
+    scene_art::draw_lobby(room);
     condition_art::draw_lobby_condition(room, building.hallway_condition);
     draw_lobby_amenities(building, room);
     let selected = matches!(selection, Selection::Hallway);

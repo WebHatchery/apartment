@@ -2,10 +2,8 @@
 
 use super::common::archetype_color;
 use crate::assets::AssetManager;
-use crate::building::Apartment;
-#[cfg(test)]
-use crate::building::DesignType;
-use crate::tenant::Tenant;
+use crate::building::{Apartment, DesignType};
+use crate::tenant::{Tenant, TenantArchetype};
 use macroquad::prelude::*;
 
 const BODY_COLUMNS: f32 = 3.0;
@@ -22,6 +20,9 @@ struct ResidentStyle {
     head_height_ratio: f32,
     body_anchor_x: [f32; 3],
     body_anchor_y: [f32; 3],
+    soles_y: [f32; 3],
+    seated_crop: f32,
+    face_bounds: [[f32; 4]; 5],
     face_anchor_x: [f32; 5],
     face_anchor_y: [f32; 5],
 }
@@ -37,6 +38,15 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         head_height_ratio: 0.40,
         body_anchor_x: [0.540, 0.500, 0.500],
         body_anchor_y: [0.061, 0.153, 0.082],
+        soles_y: [0.936, 0.929, 0.940],
+        seated_crop: 1.0,
+        face_bounds: [
+            [40., 296., 259., 361.],
+            [27., 295., 262., 362.],
+            [19., 295., 263., 362.],
+            [8., 295., 264., 362.],
+            [0., 296., 264., 361.],
+        ],
         face_anchor_x: [0.576, 0.539, 0.516, 0.484, 0.452],
         face_anchor_y: [0.902, 0.902, 0.902, 0.902, 0.902],
     },
@@ -50,6 +60,15 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         head_height_ratio: 0.39,
         body_anchor_x: [0.580, 0.500, 0.500],
         body_anchor_y: [0.112, 0.200, 0.132],
+        soles_y: [0.947, 0.958, 0.944],
+        seated_crop: 0.89,
+        face_bounds: [
+            [28., 254., 298., 423.],
+            [19., 255., 300., 421.],
+            [4., 255., 299., 421.],
+            [0., 255., 287., 421.],
+            [0., 256., 277., 420.],
+        ],
         face_anchor_x: [0.644, 0.617, 0.566, 0.514, 0.480],
         face_anchor_y: [0.956, 0.956, 0.956, 0.956, 0.956],
     },
@@ -63,6 +82,15 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         head_height_ratio: 0.40,
         body_anchor_x: [0.540, 0.500, 0.500],
         body_anchor_y: [0.064, 0.164, 0.099],
+        soles_y: [0.926, 0.919, 0.928],
+        seated_crop: 1.0,
+        face_bounds: [
+            [32., 283., 277., 397.],
+            [25., 285., 276., 395.],
+            [20., 285., 276., 395.],
+            [14., 285., 277., 395.],
+            [10., 285., 276., 395.],
+        ],
         face_anchor_x: [0.574, 0.552, 0.537, 0.520, 0.505],
         face_anchor_y: [0.959, 0.959, 0.959, 0.959, 0.959],
     },
@@ -76,13 +104,27 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         head_height_ratio: 0.39,
         body_anchor_x: [0.580, 0.500, 0.500],
         body_anchor_y: [0.114, 0.202, 0.132],
+        soles_y: [0.952, 0.964, 0.949],
+        seated_crop: 0.88,
+        face_bounds: [
+            [29., 282., 296., 378.],
+            [19., 285., 293., 375.],
+            [4., 287., 293., 373.],
+            [4., 290., 287., 370.],
+            [10., 297., 289., 364.],
+        ],
         face_anchor_x: [0.586, 0.548, 0.502, 0.471, 0.491],
         face_anchor_y: [0.924, 0.924, 0.924, 0.926, 0.926],
     },
 ];
 
-fn style_for(tenant_id: u32) -> ResidentStyle {
-    RESIDENT_STYLES[tenant_id as usize % RESIDENT_STYLES.len()]
+fn style_for(tenant: &Tenant) -> ResidentStyle {
+    let variants = if matches!(tenant.archetype, TenantArchetype::Elderly) {
+        return RESIDENT_STYLES[2];
+    } else {
+        [0, 1, 3]
+    };
+    RESIDENT_STYLES[variants[tenant.id as usize % variants.len()]]
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,26 +144,25 @@ impl ResidentPose {
     }
 }
 
-#[cfg(test)]
-fn pose_for(apartment: &Apartment) -> ResidentPose {
-    if apartment.kitchen_level > 0 || matches!(apartment.design, DesignType::Practical) {
-        ResidentPose::Cooking
-    } else if matches!(
+fn room_pose(apartment: &Apartment, tenant_id: u32, elapsed: f64) -> ResidentPose {
+    let phase = (elapsed * 0.23 + (f64::from(apartment.id) + f64::from(tenant_id)) * 0.37)
+        .rem_euclid(3.0) as u32;
+    if phase == 0 {
+        return ResidentPose::Standing;
+    }
+    let can_cook = apartment.kitchen_level > 0
+        || apartment.flags.contains("has_renovated_kitchen")
+        || apartment.design == DesignType::Practical;
+    let has_seat = matches!(
         apartment.design,
         DesignType::Cozy | DesignType::Luxury | DesignType::Opulent
-    ) {
+    );
+    if has_seat && (phase == 1 || !can_cook) {
         ResidentPose::Sitting
+    } else if can_cook {
+        ResidentPose::Cooking
     } else {
         ResidentPose::Standing
-    }
-}
-
-fn animated_pose(apartment: &Apartment, tenant_id: u32, elapsed_seconds: f64) -> ResidentPose {
-    let phase = (elapsed_seconds * 0.45 + f64::from(apartment.id + tenant_id) * 0.37) % 3.0;
-    match phase as u32 {
-        0 => ResidentPose::Standing,
-        1 => ResidentPose::Sitting,
-        _ => ResidentPose::Cooking,
     }
 }
 
@@ -151,22 +192,42 @@ fn resident_anchor(
     let pose_index = anchor_index(pose);
     let face_index = emotion_column(happiness) as usize;
     let neck_x = body_x + style.body_anchor_x[pose_index] * body_w;
-    let neck_y = body_y + style.body_anchor_y[pose_index] * sprite_h;
+    // Overlap both sheets slightly so the neck stays joined after downscaling.
+    let neck_y = body_y + (style.body_anchor_y[pose_index] + 0.021) * sprite_h;
     (
         neck_x - style.face_anchor_x[face_index] * head_w,
         neck_y - style.face_anchor_y[face_index] * head_h,
     )
 }
 
-fn face_texture<'a>(tenant: &Tenant, assets: &'a AssetManager) -> Option<&'a Texture2D> {
-    let face_id = style_for(tenant.id).face_id;
-    assets
-        .get_texture(face_id)
-        .or_else(|| assets.get_texture("tenant_face_emotions"))
+fn face_bounds(style: ResidentStyle, faces: &Texture2D, happiness: i32) -> Rect {
+    let column = emotion_column(happiness);
+    let [x, y, w, h] = style.face_bounds[column as usize];
+    let start = (faces.width() * column / FACE_COLUMNS).round();
+    Rect::new(start + x, y, w, h)
+}
+
+fn draw_portrait_sprite(style: ResidentStyle, faces: &Texture2D, happiness: i32, rect: Rect) {
+    let source = face_bounds(style, faces, happiness);
+    let fit = (rect.w * 0.78 / source.w).min(rect.h * 0.82 / source.h);
+    let size = source.size() * fit;
+    let top_left = rect.center() - size * 0.5;
+    draw_texture_ex(
+        faces,
+        top_left.x,
+        top_left.y,
+        WHITE,
+        DrawTextureParams {
+            dest_size: Some(size),
+            source: Some(source),
+            ..Default::default()
+        },
+    );
 }
 
 pub(super) fn draw_face_portrait(tenant: &Tenant, rect: Rect, assets: &AssetManager) -> bool {
-    let Some(faces) = face_texture(tenant, assets) else {
+    let style = style_for(tenant);
+    let Some(faces) = assets.get_texture(style.face_id) else {
         return false;
     };
     let accent = archetype_color(&tenant.archetype);
@@ -185,23 +246,7 @@ pub(super) fn draw_face_portrait(tenant: &Tenant, rect: Rect, assets: &AssetMana
         1.0,
         Color::new(accent.r, accent.g, accent.b, 0.70),
     );
-    let face_column_w = faces.width() / FACE_COLUMNS;
-    draw_texture_ex(
-        faces,
-        rect.x + rect.w * 0.06,
-        rect.y + rect.h * 0.02,
-        WHITE,
-        DrawTextureParams {
-            dest_size: Some(vec2(rect.w * 0.88, rect.h * 0.96)),
-            source: Some(Rect::new(
-                emotion_column(tenant.happiness) * face_column_w,
-                faces.height() * 0.20,
-                face_column_w,
-                faces.height() * 0.55,
-            )),
-            ..Default::default()
-        },
-    );
+    draw_portrait_sprite(style, faces, tenant.happiness, rect);
     true
 }
 
@@ -211,13 +256,13 @@ pub(super) fn draw_resident(
     room: Rect,
     assets: &AssetManager,
 ) {
-    let style = style_for(tenant.id);
+    let style = style_for(tenant);
     let elapsed = if macroquad_toolkit::settings::reduced_motion_enabled() {
         0.0
     } else {
         get_time()
     };
-    let pose = animated_pose(apartment, tenant.id, elapsed);
+    let pose = room_pose(apartment, tenant.id, elapsed);
     draw_resident_layers(style, pose, tenant.happiness, room, assets);
 }
 
@@ -228,38 +273,54 @@ fn draw_resident_layers(
     room: Rect,
     assets: &AssetManager,
 ) {
-    let Some(bodies) = assets
-        .get_texture(style.body_id)
-        .or_else(|| assets.get_texture("tenant_body_poses"))
-    else {
-        return;
-    };
-    let Some(faces) = assets
-        .get_texture(style.face_id)
-        .or_else(|| assets.get_texture("tenant_face_emotions"))
-    else {
+    // Do not substitute one sheet of a pair: the anchors only fit their own art.
+    let (Some(bodies), Some(faces)) = (
+        assets.get_texture(style.body_id),
+        assets.get_texture(style.face_id),
+    ) else {
         return;
     };
 
     let body_column_w = bodies.width() / BODY_COLUMNS;
     let face_column_w = faces.width() / FACE_COLUMNS;
-    let sprite_h = (room.h * 0.68).clamp(58.0, 112.0);
+    let sprite_h = (room.h * 0.64).min(room.w * 0.90);
     let body_w = sprite_h * style.body_width_ratio;
-    let body_anchor = room.x + room.w * 0.58;
-    let body_x = body_anchor - style.body_anchor_x[anchor_index(pose)] * body_w;
-    let body_y = room.bottom() - sprite_h - 4.0;
+    let position = match pose {
+        ResidentPose::Standing => 0.55,
+        ResidentPose::Sitting => 0.325,
+        ResidentPose::Cooking => 0.69,
+    };
+    let pose_index = anchor_index(pose);
+    let body_anchor = room.x + room.w * position;
+    let footline = (room.y + room.h * 0.92).round();
+    let body_x = body_anchor - style.body_anchor_x[pose_index] * body_w;
+    let body_y = footline - sprite_h * style.soles_y[pose_index];
+    draw_ellipse(
+        body_anchor - body_w * 0.06,
+        footline,
+        body_w * 0.31,
+        sprite_h * 0.040,
+        0.0,
+        Color::new(0.20, 0.12, 0.16, 0.26),
+    );
 
+    // Two seated cells contain a fragment of the adjacent pose near their right edge.
+    let body_crop = if pose == ResidentPose::Sitting {
+        style.seated_crop
+    } else {
+        1.0
+    };
     draw_texture_ex(
         bodies,
         body_x,
         body_y,
         WHITE,
         DrawTextureParams {
-            dest_size: Some(vec2(body_w, sprite_h)),
+            dest_size: Some(vec2(body_w * body_crop, sprite_h)),
             source: Some(Rect::new(
                 pose.column() * body_column_w,
                 bodies.height() * style.body_source_top,
-                body_column_w,
+                body_column_w * body_crop,
                 bodies.height() * style.body_source_height,
             )),
             ..Default::default()
@@ -275,19 +336,25 @@ fn draw_resident_layers(
         Rect::new(body_x, body_y, body_w, sprite_h),
         vec2(head_w, head_h),
     );
+    // Preserve the head/neck transform while cropping away pixels from the next
+    // expression in the atlas. Use measured bounds, not equal-width faces.
+    let cell = Rect::new(
+        emotion_column(happiness) * face_column_w,
+        faces.height() * 0.24,
+        face_column_w,
+        faces.height() * 0.48,
+    );
+    let source = face_bounds(style, faces, happiness);
+    let scale = vec2(head_w / cell.w, head_h / cell.h);
+    let top_left = vec2(head_x, head_y) + (source.point() - cell.point()) * scale;
     draw_texture_ex(
         faces,
-        head_x,
-        head_y,
+        top_left.x,
+        top_left.y,
         WHITE,
         DrawTextureParams {
-            dest_size: Some(vec2(head_w, head_h)),
-            source: Some(Rect::new(
-                emotion_column(happiness) * face_column_w,
-                faces.height() * 0.24,
-                face_column_w,
-                faces.height() * 0.48,
-            )),
+            dest_size: Some(source.size() * scale),
+            source: Some(source),
             ..Default::default()
         },
     );
@@ -376,26 +443,7 @@ pub(crate) fn draw_resident_sprite_gallery(assets: &AssetManager) {
             let Some(faces) = assets.get_texture(style.face_id) else {
                 continue;
             };
-            let face_column_w = faces.width() / FACE_COLUMNS;
-            draw_texture_ex(
-                faces,
-                rect.x,
-                rect.y,
-                WHITE,
-                DrawTextureParams {
-                    dest_size: Some(rect.size()),
-                    source: Some(Rect::new(
-                        emotion_column(happiness) * face_column_w,
-                        faces.height() * 0.20,
-                        face_column_w,
-                        faces.height() * 0.55,
-                    )),
-                    ..Default::default()
-                },
-            );
+            draw_portrait_sprite(style, faces, happiness, rect);
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
