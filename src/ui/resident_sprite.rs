@@ -203,6 +203,14 @@ enum ResidentPose {
 }
 
 impl ResidentPose {
+    fn room_anchor_x(self) -> f32 {
+        match self {
+            Self::Standing => 0.55,
+            Self::Sitting => 0.325,
+            Self::Cooking => 0.69,
+        }
+    }
+
     fn column(self) -> f32 {
         match self {
             Self::Standing => 0.0,
@@ -352,11 +360,7 @@ fn draw_resident_layers(
     let face_column_w = faces.width() / FACE_COLUMNS;
     let sprite_h = (room.h * 0.64).min(room.w * 0.90);
     let body_w = sprite_h * style.body_width_ratio;
-    let position = match pose {
-        ResidentPose::Standing => 0.55,
-        ResidentPose::Sitting => 0.325,
-        ResidentPose::Cooking => 0.69,
-    };
+    let position = pose.room_anchor_x();
     let pose_index = anchor_index(pose);
     let body_anchor = room.x + room.w * position;
     let footline = (room.y + room.h * 0.92).round();
@@ -444,90 +448,84 @@ fn draw_resident_layers(
     );
 }
 
+/// Visual fit test: all supported heads, attached by the gameplay renderer.
 pub(crate) fn draw_resident_sprite_gallery(assets: &AssetManager) {
-    clear_background(Color::from_rgba(27, 29, 36, 255));
-    draw_text("RESIDENT SPRITE FIT CHECK", 34.0, 42.0, 30.0, WHITE);
-    draw_text(
-        "Every matched head/body set across standing, sitting, cooking, and all five moods",
-        34.0,
-        68.0,
-        18.0,
-        Color::from_rgba(198, 203, 214, 255),
-    );
+    use macroquad_toolkit::ui::draw_ui_text;
 
-    let scale = (screen_width() / 1280.0).min(screen_height() / 720.0);
-    let origin_x = (screen_width() - 1220.0 * scale) * 0.5;
-    let origin_y = 88.0 * scale;
-    let row_h = 148.0 * scale;
-    let labels = [
-        "STAND",
-        "SIT",
-        "COOK",
-        "JOY",
-        "HAPPY",
-        "OK",
-        "LOW",
-        "MISERABLE",
+    const MOODS: [(&str, i32); 5] = [
+        ("Joy", 95),
+        ("Happy", 75),
+        ("Neutral", 55),
+        ("Low", 30),
+        ("Upset", 5),
     ];
-    for (index, label) in labels.iter().enumerate() {
-        let x = origin_x + (190.0 + index as f32 * 124.0) * scale;
-        draw_text(label, x, origin_y - 8.0 * scale, 14.0 * scale, GRAY);
+    const POSES: [(ResidentPose, &str); 3] = [
+        (ResidentPose::Standing, "STANDING"),
+        (ResidentPose::Sitting, "SITTING"),
+        (ResidentPose::Cooking, "COOKING"),
+    ];
+    const BACKGROUND: Color = Color::from_rgba(24, 28, 31, 255);
+    const WALL: Color = Color::from_rgba(202, 182, 155, 255);
+    const FLOOR: Color = Color::from_rgba(141, 110, 91, 255);
+    const MUTED: Color = Color::from_rgba(183, 190, 187, 255);
+
+    clear_background(BACKGROUND);
+    let scale = (screen_width() / 1920.0).min(screen_height() / 1080.0);
+    let origin = (vec2(screen_width(), screen_height()) - vec2(1920.0, 1080.0) * scale) * 0.5;
+    let point = |x, y| origin + vec2(x, y) * scale;
+    let label = |text: &str, x, y, size, color| {
+        let at = point(x, y);
+        draw_ui_text(text, at.x, at.y, size * scale, color);
+    };
+
+    label("SECOND STORY / RESIDENT FIT TEST", 26.0, 45.0, 32.0, WHITE);
+    label(
+        "60 assembled sprites  /  4 characters × 3 poses × 5 expressions",
+        28.0,
+        76.0,
+        20.0,
+        MUTED,
+    );
+    label("STYLE", 28.0, 137.0, 17.0, MUTED);
+
+    for (group, (_, name)) in POSES.iter().enumerate() {
+        let left = 160.0 + group as f32 * 584.0;
+        label(name, left + 9.0, 111.0, 21.0, WHITE);
+        for (column, (mood, _)) in MOODS.iter().enumerate() {
+            label(
+                mood,
+                left + column as f32 * 114.0 + 11.0,
+                137.0,
+                18.0,
+                MUTED,
+            );
+        }
     }
 
-    for (style_index, style) in RESIDENT_STYLES.iter().copied().enumerate() {
-        let y = origin_y + style_index as f32 * row_h;
-        draw_text(style.name, origin_x, y + 72.0 * scale, 18.0 * scale, WHITE);
-        draw_line(
-            origin_x,
-            y + row_h - 5.0 * scale,
-            origin_x + 1220.0 * scale,
-            y + row_h - 5.0 * scale,
-            scale,
-            Color::from_rgba(65, 69, 82, 255),
-        );
+    for (row, style) in RESIDENT_STYLES.iter().copied().enumerate() {
+        let y = 150.0 + row as f32 * 229.0;
+        label(style.name, 28.0, y + 89.0, 18.0, WHITE);
+        for (group, (pose, _)) in POSES.iter().copied().enumerate() {
+            for (column, (_, happiness)) in MOODS.iter().copied().enumerate() {
+                let x = 160.0 + group as f32 * 584.0 + column as f32 * 114.0;
+                let at = point(x, y);
+                let tile = Rect::new(at.x, at.y, 110.0 * scale, 216.0 * scale);
+                draw_rectangle(tile.x, tile.y, tile.w, tile.h, WALL);
+                let wall_end = tile.y + tile.h * 0.70;
+                draw_rectangle(tile.x, wall_end, tile.w, tile.bottom() - wall_end, FLOOR);
 
-        for (pose_index, pose) in [
-            ResidentPose::Standing,
-            ResidentPose::Sitting,
-            ResidentPose::Cooking,
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            let room = Rect::new(
-                origin_x + (174.0 + pose_index as f32 * 124.0) * scale,
-                y,
-                92.0 * scale,
-                142.0 * scale,
-            );
-            draw_rectangle(
-                room.x,
-                room.y,
-                room.w,
-                room.h,
-                Color::from_rgba(42, 45, 54, 255),
-            );
-            draw_resident_layers(style, pose, 55, room, assets);
-        }
-
-        for (emotion_index, happiness) in [95, 75, 55, 30, 5].into_iter().enumerate() {
-            let rect = Rect::new(
-                origin_x + (560.0 + emotion_index as f32 * 124.0) * scale,
-                y + 28.0 * scale,
-                78.0 * scale,
-                92.0 * scale,
-            );
-            draw_rectangle(
-                rect.x,
-                rect.y,
-                rect.w,
-                rect.h,
-                Color::from_rgba(42, 45, 54, 255),
-            );
-            let Some(faces) = assets.get_texture(style.face_id) else {
-                continue;
-            };
-            draw_portrait_sprite(style, faces, happiness, rect);
+                // Give the unchanged renderer a wider virtual room, with the
+                // pose anchor centered in its tile. Natural proportions are
+                // easier to judge at a scale close to the full-size cutaway.
+                let room_w = 175.0 * scale;
+                let room = Rect::new(
+                    tile.center().x - room_w * pose.room_anchor_x(),
+                    tile.y,
+                    room_w,
+                    tile.h,
+                );
+                draw_resident_layers(style, pose, happiness, room, assets);
+            }
         }
     }
 }

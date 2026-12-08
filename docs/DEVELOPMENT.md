@@ -69,4 +69,17 @@ Current examples from the cutaway refresh: [Full HD building](verification/ui_sh
 [portrait building](verification/ui_building_portrait.png),
 [selected unit](verification/ui_unit_open_showcase.png),
 [People roster](verification/ui_tenants_showcase.png), and
-[resident sprite gallery](verification/ui_resident_sprites.png).
+[resident fit matrix](verification/ui_resident_sprites.png).
+
+### Resident fit test
+
+The gallery uses the gameplay renderer for all 60 supported combinations:
+four characters, three body poses, and five facial expressions. Inspect
+collar contact, head scale, and the skin seam side by side. A complete
+capture does not mean the art passes visual review.
+
+Capture the gallery at the monitor's native fullscreen size:
+
+~~~powershell
+& ..\macroquad-toolkit\scripts\capture_ui.ps1 -GameDir . -Prefix APARTMENT -Scenes resident_sprites -Frames 12 -Fullscreen
+~~~
