@@ -18,6 +18,7 @@ struct ResidentStyle {
     body_source_height: f32,
     body_width_ratio: f32,
     head_height_ratio: f32,
+    collar: Collar,
     body_anchor_x: [f32; 3],
     body_anchor_y: [f32; 3],
     soles_y: [f32; 3],
@@ -25,6 +26,69 @@ struct ResidentStyle {
     face_bounds: [[f32; 4]; 5],
     face_anchor_x: [f32; 5],
     face_anchor_y: [f32; 5],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Collar {
+    Closed,
+    Transparent,
+    PaintedMatte,
+}
+
+// Indigo has an opaque checkerboard in the collar, unlike the teal sheet.
+// Trace it in source-cell pixels so the overlay leaves the jacket outline intact.
+const INDIGO_NECKLINES: [&[(f32, f32)]; 3] = [
+    &[
+        (267., 45.),
+        (262., 59.),
+        (262., 77.),
+        (270., 106.),
+        (280., 116.),
+        (298., 124.),
+        (312., 125.),
+        (329., 118.),
+        (340., 101.),
+        (341., 83.),
+        (334., 59.),
+        (326., 47.),
+    ],
+    &[
+        (229., 165.),
+        (219., 187.),
+        (217., 220.),
+        (226., 241.),
+        (242., 253.),
+        (266., 254.),
+        (283., 242.),
+        (292., 226.),
+        (296., 210.),
+        (296., 174.),
+        (291., 165.),
+    ],
+    &[
+        (217., 49.),
+        (208., 62.),
+        (203., 103.),
+        (208., 118.),
+        (219., 130.),
+        (234., 138.),
+        (249., 139.),
+        (267., 131.),
+        (279., 119.),
+        (284., 108.),
+        (283., 63.),
+        (276., 52.),
+    ],
+];
+
+fn cover_indigo_matte(body: Rect, pose_index: usize) {
+    let contour = INDIGO_NECKLINES[pose_index];
+    let to_room = |(x, y)| body.point() + vec2(x / 512.0 * body.w, y / 1024.0 * body.h);
+    let center = contour.iter().copied().map(to_room).sum::<Vec2>() / contour.len() as f32;
+    let skin = Color::from_rgba(146, 68, 31, 255);
+    for (&left, &right) in contour.iter().zip(contour.iter().cycle().skip(1)) {
+        draw_triangle(center, to_room(left), to_room(right), skin);
+    }
 }
 
 const RESIDENT_STYLES: [ResidentStyle; 4] = [
@@ -35,9 +99,10 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         body_source_top: 0.12,
         body_source_height: 0.76,
         body_width_ratio: 0.72,
-        head_height_ratio: 0.40,
-        body_anchor_x: [0.540, 0.500, 0.500],
-        body_anchor_y: [0.061, 0.153, 0.082],
+        head_height_ratio: 0.37,
+        collar: Collar::Closed,
+        body_anchor_x: [0.554, 0.520, 0.496],
+        body_anchor_y: [0.074, 0.167, 0.095],
         soles_y: [0.936, 0.929, 0.940],
         seated_crop: 1.0,
         face_bounds: [
@@ -57,9 +122,10 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         body_source_top: 0.0,
         body_source_height: 1.0,
         body_width_ratio: 0.54,
-        head_height_ratio: 0.39,
-        body_anchor_x: [0.580, 0.500, 0.500],
-        body_anchor_y: [0.112, 0.200, 0.132],
+        head_height_ratio: 0.332,
+        collar: Collar::Transparent,
+        body_anchor_x: [0.588, 0.506, 0.480],
+        body_anchor_y: [0.047, 0.165, 0.052],
         soles_y: [0.947, 0.958, 0.944],
         seated_crop: 0.89,
         face_bounds: [
@@ -79,9 +145,10 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         body_source_top: 0.10,
         body_source_height: 0.80,
         body_width_ratio: 0.70,
-        head_height_ratio: 0.40,
+        head_height_ratio: 0.37,
+        collar: Collar::Closed,
         body_anchor_x: [0.540, 0.500, 0.500],
-        body_anchor_y: [0.064, 0.164, 0.099],
+        body_anchor_y: [0.076, 0.176, 0.109],
         soles_y: [0.926, 0.919, 0.928],
         seated_crop: 1.0,
         face_bounds: [
@@ -101,9 +168,10 @@ const RESIDENT_STYLES: [ResidentStyle; 4] = [
         body_source_top: 0.0,
         body_source_height: 1.0,
         body_width_ratio: 0.52,
-        head_height_ratio: 0.39,
-        body_anchor_x: [0.580, 0.500, 0.500],
-        body_anchor_y: [0.114, 0.202, 0.132],
+        head_height_ratio: 0.339,
+        collar: Collar::PaintedMatte,
+        body_anchor_x: [0.588, 0.505, 0.481],
+        body_anchor_y: [0.049, 0.165, 0.053],
         soles_y: [0.952, 0.964, 0.949],
         seated_crop: 0.88,
         face_bounds: [
@@ -192,8 +260,7 @@ fn resident_anchor(
     let pose_index = anchor_index(pose);
     let face_index = emotion_column(happiness) as usize;
     let neck_x = body_x + style.body_anchor_x[pose_index] * body_w;
-    // Overlap both sheets slightly so the neck stays joined after downscaling.
-    let neck_y = body_y + (style.body_anchor_y[pose_index] + 0.021) * sprite_h;
+    let neck_y = body_y + style.body_anchor_y[pose_index] * sprite_h;
     (
         neck_x - style.face_anchor_x[face_index] * head_w,
         neck_y - style.face_anchor_y[face_index] * head_h,
@@ -304,6 +371,24 @@ fn draw_resident_layers(
         Color::new(0.20, 0.12, 0.16, 0.26),
     );
 
+    // The open shirts contain a transparent neckline below the collar rim.
+    // Fill behind the torso, so the head can sit on the rim instead of
+    // being sunk into the opening to cover it.
+    if style.collar == Collar::Transparent {
+        let skin = Color::from_rgba(166, 77, 35, 255);
+        let y = body_y + sprite_h * (style.body_anchor_y[pose_index] - 0.005);
+        let w = body_w * 0.205;
+        let x = body_anchor - w * 0.5;
+        draw_rectangle(x, y, w, sprite_h * 0.112, skin);
+        draw_rectangle(
+            x,
+            y,
+            w,
+            sprite_h * 0.026,
+            Color::new(0.23, 0.10, 0.05, 0.25),
+        );
+    }
+
     // Two seated cells contain a fragment of the adjacent pose near their right edge.
     let body_crop = if pose == ResidentPose::Sitting {
         style.seated_crop
@@ -327,15 +412,14 @@ fn draw_resident_layers(
         },
     );
 
+    let body = Rect::new(body_x, body_y, body_w, sprite_h);
+    if style.collar == Collar::PaintedMatte {
+        cover_indigo_matte(body, pose_index);
+    }
+
     let head_h = sprite_h * style.head_height_ratio;
     let head_w = head_h * 0.72;
-    let (head_x, head_y) = resident_anchor(
-        style,
-        pose,
-        happiness,
-        Rect::new(body_x, body_y, body_w, sprite_h),
-        vec2(head_w, head_h),
-    );
+    let (head_x, head_y) = resident_anchor(style, pose, happiness, body, vec2(head_w, head_h));
     // Preserve the head/neck transform while cropping away pixels from the next
     // expression in the atlas. Use measured bounds, not equal-width faces.
     let cell = Rect::new(
