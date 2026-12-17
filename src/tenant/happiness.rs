@@ -200,14 +200,9 @@ pub fn apartment_meets_minimum(tenant: &Tenant, apartment: &Apartment) -> bool {
     }
 
     // Check noise for noise-sensitive tenants
-    if prefs.prefers_quiet
+    !(prefs.prefers_quiet
         && matches!(apartment.effective_noise(), NoiseLevel::High)
-        && tenant.noise_tolerance < 40
-    {
-        return false;
-    }
-
-    true
+        && tenant.noise_tolerance < 40)
 }
 
 /// Calculate happiness modifier from tenant relationships
